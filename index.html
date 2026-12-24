@@ -745,6 +745,22 @@
                         </div>
                     </div>
 
+                    <div id="wrapperDispatchGrades" class="grid grid-cols-3 gap-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                        <div>
+                            <label class="block text-purple-800 font-bold mb-1 text-[11px]">محمض (طرد)</label>
+                            <input type="number" min="0" id="mFormAcid" value="0" placeholder="0" class="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-purple-900 font-bold font-mono text-center focus:border-purple-500">
+                        </div>
+                        <div>
+                            <label class="block text-amber-800 font-bold mb-1 text-[11px]">السحب (طرد)</label>
+                            <input type="number" min="0" id="mFormPull" value="0" placeholder="0" class="w-full bg-white border border-amber-200 rounded-xl px-2 py-2 text-amber-900 font-bold font-mono text-center focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-rose-800 font-bold mb-1 text-[11px]">نوع ثاني (طرد)</label>
+                            <input type="number" min="0" id="mFormSecond" value="0" placeholder="0" class="w-full bg-white border border-rose-200 rounded-xl px-2 py-2 text-rose-900 font-bold font-mono text-center focus:border-rose-500">
+                        </div>
+                        <p class="col-span-3 text-[10px] text-amber-900/80 font-semibold">ملاحظة: هذه الأعداد تُحتسب من ضمن نفس كمية الإرسالية (لا تُضاف فوق العدد الكلي).</p>
+                    </div>
+
                     <div class="flex items-center justify-between pt-3 border-t border-slate-200">
                         <span class="text-[11px] text-slate-500">سيتم حفظ البيانات والمزامنة السحابية فوراً.</span>
                         <div class="flex gap-2">
@@ -1023,7 +1039,7 @@
 
     <!-- JavaScript Complete Engine -->
     <script>
-        const APP_DATA_VERSION = "2026-12-25-v68-dispatch-full-cols";
+        const APP_DATA_VERSION = "2026-12-25-v69-dispatch-modal-grades";
         const SEED_SYNC_STAMP = "v68_2026_12_25";
 
         function safeCreateIcons() {
@@ -2948,6 +2964,10 @@
             document.getElementById('mFormTime').value = timeString;
             document.getElementById('mFormId').value = '';
             document.getElementById('mFormQty').value = '';
+            document.getElementById('mFormAcid').value = '0';
+            document.getElementById('mFormPull').value = '0';
+            document.getElementById('mFormSecond').value = '0';
+            document.getElementById('wrapperDispatchGrades')?.classList.remove('hidden');
             document.getElementById('mFormDate').value = now.toISOString().split('T')[0];
 
             document.getElementById('mFormMerchantSelect').value = 'عمر العقاد';
@@ -3002,6 +3022,7 @@
             const roomSel = document.getElementById('mFormInboundRoom');
             if (roomSel) roomSel.value = '';
             document.getElementById('wrapperInboundRoom')?.classList.remove('hidden');
+            document.getElementById('wrapperDispatchGrades')?.classList.add('hidden');
         }
 
         function restoreDispatchFormFields() {
@@ -3065,6 +3086,9 @@
             const dateVal = document.getElementById('mFormDate').value;
             const timeVal = new Date().toTimeString().split(' ')[0]; // وقت لحظي عند الضغط على حفظ
             const qtyVal = parseInt(document.getElementById('mFormQty').value, 10) || 0;
+            const acidVal = Math.max(0, parseInt(document.getElementById('mFormAcid')?.value, 10) || 0);
+            const pullVal = Math.max(0, parseInt(document.getElementById('mFormPull')?.value, 10) || 0);
+            const secondVal = Math.max(0, parseInt(document.getElementById('mFormSecond')?.value, 10) || 0);
             const brandVal = document.getElementById('mFormBrand').value;
             const originVal = document.getElementById('mFormOrigin')?.value || '';
             const rawTempVal = parseFloat(document.getElementById('mFormTemp')?.value);
@@ -3092,6 +3116,10 @@
             }
             if (type === 'dispatch' && !destVal) {
                 showToast("يرجى تحديد الوجهة", false);
+                return;
+            }
+            if (type === 'dispatch' && (acidVal + pullVal + secondVal) > qtyVal) {
+                showToast(`مجموع (محمض + السحب + نوع ثاني = ${acidVal + pullVal + secondVal}) يتجاوز عدد الإرسالية (${qtyVal})`, false);
                 return;
             }
             if (type === 'inbound' && !inbRoomVal) {
@@ -3139,12 +3167,15 @@
                         brand: brandVal,
                         qty: qtyVal,
                         pack: originVal || '',
-                        room: roomVal
+                        room: roomVal,
+                        acid: acidVal,
+                        pull: pullVal,
+                        second: secondVal
                     });
 
                     // Deduct from room: مطابقة (ماركة + منشأ) ورفض الصرف الفائض بدل تجاهله صامتاً
                     if (state.roomsData) {
-                        state.roomsSeedV = 6;
+                        state.roomsSeedV = 7;
                         const targetRoom = state.roomsData.find(r => r.room == roomVal);
                         if (targetRoom && targetRoom.items) {
                             const itemMatch = targetRoom.items.find(it =>
@@ -3747,7 +3778,7 @@ async function submitRoomTransfer(e) {
     const success = await runAtomicWarehouseUpdate((state) => {
         if (!state.roomsData) state.roomsData = roomsData;
         if (!state.roomTransfers) state.roomTransfers = roomTransfers || [];
-        state.roomsSeedV = 6;
+        state.roomsSeedV = 7;
         const sRoom = state.roomsData.find(r => r.room === from);
         const dRoom = state.roomsData.find(r => r.room === to);
         if (!sRoom || !dRoom) throw { code: 'ROOM_SHORTAGE', message: 'مرفوض: إحدى القاعتين غير موجودة في البيانات' };
@@ -3824,7 +3855,7 @@ async function applyRoomEthylene(roomNum, iso) {
     }
     const success = await runAtomicWarehouseUpdate((state) => {
         if (!state.roomsData) state.roomsData = roomsData;
-        state.roomsSeedV = 6;
+        state.roomsSeedV = 7;
         const rObj = state.roomsData.find(r => r.room === roomNum);
         if (rObj) {
             if (iso) rObj.ethyleneStart = iso;
@@ -4025,7 +4056,7 @@ updateRoomsCalendar();
 
             const success = await runAtomicWarehouseUpdate((state) => {
                 if (!state.roomsData) state.roomsData = roomsData;
-                state.roomsSeedV = 6; // إعلان أن القاعات السحابية هي المرجع (شرط >= 3 في البناء)
+                state.roomsSeedV = 7; // إعلان أن القاعات السحابية هي المرجع (شرط >= 3 في البناء)
                 const rObj = state.roomsData.find(r => r.room === roomNum);
                 if (rObj) {
                     rObj.status = newStatus;
