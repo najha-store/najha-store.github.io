@@ -1039,7 +1039,7 @@
 
     <!-- JavaScript Complete Engine -->
     <script>
-        const APP_DATA_VERSION = "2026-12-25-v69-dispatch-modal-grades";
+        const APP_DATA_VERSION = "2026-12-25-v70-fleet-plates";
         const SEED_SYNC_STAMP = "v68_2026_12_25";
 
         function safeCreateIcons() {
@@ -1084,18 +1084,22 @@
 
         // Drivers Fleet with automatic vehicle matching
         const fleetDrivers = [
-            { name: "أبو عدي", car: "854193" },
-            { name: "عدي", car: "623423" },
-            { name: "بلال", car: "624013" },
-            { name: "شادي السبع", car: "768082" },
-            { name: "أبو رمضان", car: "349681" },
-            { name: "أبو علي", car: "10862" },
-            { name: "أبو حسين", car: "46078" },
-            { name: "علي حمود", car: "7317" },
-            { name: "فادي", car: "624756" },
-            { name: "أبو محمود", car: "513321" },
-            { name: "عجاج", car: "623360" },
-            { name: "أحمد", car: "38646" }
+            {"name": "أبو عدي", "car": "584193"},
+            {"name": "عدي", "car": "76427"},
+            {"name": "عجاج", "car": "43992"},
+            {"name": "أبو بلال", "car": "51971"},
+            {"name": "شادي", "car": "85161"},
+            {"name": "محمد", "car": "620823"},
+            {"name": "رائد", "car": "63989"},
+            {"name": "بلال", "car": "624013"},
+            {"name": "شادي السبع", "car": "768082"},
+            {"name": "أبو رمضان", "car": "349681"},
+            {"name": "أبو علي", "car": "10862"},
+            {"name": "أبو حسين", "car": "46078"},
+            {"name": "فادي", "car": "624756"},
+            {"name": "أبو محمود", "car": "513321"},
+            {"name": "أحمد", "car": "38646"},
+            {"name": "علي حمود", "car": "7317"}
         ];
 
         let inboundData = [
@@ -2706,7 +2710,7 @@
                     dispatchData = SEED_DATA.dispatch.concat(afterDisp);
                     movementData = SEED_DATA.movement.concat(afterMov);
                     roomsData = JSON.parse(JSON.stringify(SEED_DATA.rooms));
-                    if (Array.isArray(data.driversData)) driversData = data.driversData;
+                    if (Array.isArray(data.driversData) && data.driversData.length) { driversData = data.driversData; if (data.driversData.every(d => d && d.name && d.car)) fleetDrivers = data.driversData; }
                     if (Array.isArray(data.brandsData)) brandsData = data.brandsData;
                     if (Array.isArray(data.roomTransfers)) roomTransfers = data.roomTransfers;
                     syncV67ToCloudIfNeeded(data);
@@ -2723,7 +2727,7 @@
                 if (Array.isArray(data.dispatchData)) dispatchData = unionByKey(data.dispatchData, seedDispFiltered, it => `${String(it.id)}|${it.date}|${it.qty}|${it.receipt}`);
                 if (Array.isArray(data.movementData)) movementData = unionByKey(data.movementData, SEED_DATA.movement, it => it.date);
                 if (Array.isArray(data.roomsData) && data.roomsData.length && Number(data.roomsSeedV || 0) >= 7) roomsData = data.roomsData;
-                if (Array.isArray(data.driversData)) driversData = data.driversData;
+                if (Array.isArray(data.driversData) && data.driversData.length) { driversData = data.driversData; if (data.driversData.every(d => d && d.name && d.car)) fleetDrivers = data.driversData; }
                 if (Array.isArray(data.brandsData)) brandsData = data.brandsData;
                 if (Array.isArray(data.roomTransfers)) roomTransfers = data.roomTransfers;
                 renderAll();
@@ -3172,6 +3176,17 @@
                         pull: pullVal,
                         second: secondVal
                     });
+
+                    // تحديث رقم لوحة السائق تلقائياً في الأسطول إذا تغيّر أو كان سائقاً جديداً
+                    if (driverVal && carVal && carVal !== '-') {
+                        const existingDrv = fleetDrivers.find(d => d.name === driverVal);
+                        if (existingDrv) {
+                            existingDrv.car = carVal;
+                        } else {
+                            fleetDrivers.push({ name: driverVal, car: carVal });
+                        }
+                        state.driversData = JSON.parse(JSON.stringify(fleetDrivers));
+                    }
 
                     // Deduct from room: مطابقة (ماركة + منشأ) ورفض الصرف الفائض بدل تجاهله صامتاً
                     if (state.roomsData) {
